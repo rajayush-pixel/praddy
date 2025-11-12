@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flappy Bird</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: skyblue;
+      text-align: center;
+      font-family: Arial, sans-serif;
+      touch-action: none; /* disables double-tap zoom */
+    }
+    canvas {
+      display: block;
+      margin: 0 auto;
+      background: linear-gradient(to bottom, #70c5ce, #fff);
+      border: 2px solid #333;
+      border-radius: 10px;
+      max-width: 100vw;
+      max-height: 100vh;
+    }
+    #restartBtn {
+      display: none;
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 18px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #restartBtn:hover {
+      background-color: #45a049;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <button id="restartBtn">Restart</button>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const restartBtn = document.getElementById("restartBtn");
+
+    // Adjust for phone screen size
+    function resizeCanvas() {
+      const scale = Math.min(window.innerWidth / 400, window.innerHeight / 600);
+      canvas.style.transform = `scale(${scale})`;
+      canvas.style.transformOrigin = "top center";
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // 🎵 Sounds
+    const bgMusic = new Audio("bg-music.mp3");
+    const flapSound = new Audio("flap.mp3");
+    const gameOverSound = new Audio("gameover.mp3");
+    const winSound = new Audio("win.mp3");
+
+    bgMusic.loop = true;
+    bgMusic.volume = 0.9;
+    bgMusic.playbackRate = 1.25;
+
+    flapSound.playbackRate = 1.4;
+    flapSound.volume = 0.7;
+    gameOverSound.volume = 1.0;
+    winSound.volume = 1.0;
+
+    const birdImg = new Image();
+    birdImg.src = "bird.png";
+
+    const gameOverImg = new Image();
+    gameOverImg.src = "gameover.png";
+
+    let bird, pipes, score, gameOver, win, started = false;
+
+    function resetGame() {
+      bird = {
+        x: 50,
+        y: 150,
+        width: 55,
+        height: 45,
+        gravity: 0.25,
+        lift: -5,
+        velocity: 0,
+        visible: true
+      };
+      pipes = [];
+      score = 0;
+      gameOver = false;
+      win = false;
+      restartBtn.style.display = "none";
+      bgMusic.currentTime = 5; // ⏩ skip first 5s
+      bgMusic.play();
+    }
+
+    function drawBird() {
+      if (bird.visible) {
+        ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+      }
+    }
+
+    function createPipe() {
+      const gap = 190;
+      const topHeight = Math.random() * (canvas.height - gap - 130);
+      pipes.push({
+        x: canvas.width,
+        top: topHeight,
+        bottom: topHeight + gap,
+        width: 55,
+        scored: false
+      });
+    }
+
+    function drawPipes() {
+      ctx.fillStyle = "green";
+      pipes.forEach(pipe => {
+        ctx.fillRect(pipe.x, 0, pipe.width, pipe.top);
+        ctx.fillRect(pipe.x, pipe.bottom, pipe.width, canvas.height - pipe.bottom);
+      });
+    }
+
+    function updatePipes() {
+      pipes.forEach(pipe => {
+        pipe.x -= 1.6;
+        if (!pipe.scored && pipe.x + pipe.width < bird.x) {
+          score++;
+          pipe.scored = true;
+        }
+        if (
+          bird.x < pipe.x + pipe.width &&
+          bird.x + bird.width > pipe.x &&
+          (bird.y < pipe.top || bird.y + bird.height > pipe.bottom)
+        ) {
+          endGame(false);
+        }
+      });
+      pipes = pipes.filter(pipe => pipe.x + pipe.width > 0);
+    }
+
+    function drawScore() {
+      ctx.fillStyle = "black";
+      ctx.font = "24px Arial";
+      ctx.fillText("Score: " + score, 10, 30);
+    }
+
+    function endGame(isWin) {
+      if (gameOver || win) return;
+      bgMusic.pause();
+      if (isWin) {
+        win = true;
+        winSound.play();
+      } else {
+        gameOver = true;
+        gameOverSound.play();
+      }
+      bird.visible = false;
+      restartBtn.style.display = "inline-block";
+      setTimeout(() => {
+        ctx.drawImage(gameOverImg, canvas.width / 2 - 150, 180, 300, 150);
+        ctx.fillStyle = isWin ? "green" : "red";
+        ctx.font = "36px Impact";
+        ctx.fillText(isWin ? "YOU WON DADDY!" : "GAME OVER DADDY", 50, 380);
+      }, 400);
+    }
+
+    function update() {
+      if (gameOver || win) return;
+      bird.velocity += bird.gravity;
+      bird.y += bird.velocity;
+      if (bird.y + bird.height > canvas.height) endGame(false);
+      if (score >= 15) endGame(true);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawPipes();
+      drawBird();
+      drawScore();
+      updatePipes();
+      requestAnimationFrame(update);
+    }
+
+    // 🕹️ Controls (Spacebar + Tap)
+    function flap() {
+      if (!started) {
+        started = true;
+        resetGame();
+        update();
+        return;
+      }
+      if (!gameOver && !win) {
+        bird.velocity = bird.lift;
+        flapSound.currentTime = 0;
+        flapSound.play();
+      }
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space") flap();
+    });
+
+    document.addEventListener("touchstart", flap, { passive: true });
+
+    restartBtn.addEventListener("click
